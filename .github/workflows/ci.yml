@@ -1,0 +1,81 @@
+name: CI - Build & Validate
+
+# ─── Disparadores ────────────────────────────────────────────────────────────
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+
+# ─── Jobs ────────────────────────────────────────────────────────────────────
+jobs:
+  build:
+    name: 🔨 Build y Validación
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout del código
+      - name: 📥 Checkout del repositorio
+        uses: actions/checkout@v4
+
+      # 2. Configurar .NET SDK
+      - name: ⚙️ Configurar .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      # 3. Restaurar dependencias
+      - name: 📦 Restaurar dependencias (dotnet restore)
+        run: dotnet restore AnimalAdoptionAPI.sln
+
+      # 4. Compilar el proyecto
+      - name: 🔨 Compilar proyecto (dotnet build)
+        run: dotnet build AnimalAdoptionAPI.sln --configuration Release --no-restore
+
+      # 5. Publicar artefacto (opcional - verifica que todo se empaquete correctamente)
+      - name: 📤 Publicar artefacto
+        run: |
+          dotnet publish AnimalAdoptionAPI/AnimalAdoptionAPI.csproj \
+            --configuration Release \
+            --output ./publish \
+            --no-build
+
+      # 6. Verificar que el artefacto existe
+      - name: ✅ Verificar artefacto generado
+        run: |
+          echo "📁 Archivos generados en ./publish:"
+          ls -la ./publish
+          echo ""
+          echo "✅ Build completado exitosamente"
+
+      # 7. Subir artefacto como artifact de GitHub Actions
+      - name: 📦 Guardar artefacto de build
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-adopcion-animal
+          path: ./publish
+          retention-days: 7
+
+  # ─── Job de reporte ──────────────────────────────────────────────────────
+  report:
+    name: 📊 Reporte del Pipeline
+    runs-on: ubuntu-latest
+    needs: build
+    if: always()
+
+    steps:
+      - name: 📊 Estado del pipeline
+        run: |
+          echo "============================================"
+          echo "  REPORTE DE CI - API ADOPCIÓN ANIMAL"
+          echo "============================================"
+          echo "  Repositorio : ${{ github.repository }}"
+          echo "  Branch      : ${{ github.ref_name }}"
+          echo "  Commit      : ${{ github.sha }}"
+          echo "  Actor       : ${{ github.actor }}"
+          echo "  Fecha       : $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "  Estado Build: ${{ needs.build.result }}"
+          echo "============================================"
